@@ -45,7 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Technical SEO Auditor", href: "/dashboard/seo/technical-audit", icon: Gauge },
       { label: "Internal Linking Engine", href: "/dashboard/seo/internal-linking", icon: Workflow },
       { label: "Schema Generator", href: "/dashboard/seo/schema-generator", icon: Code2 },
-      { label: "Automation Workflows", href: "/dashboard/seo/automation", icon: Workflow, badge: "Soon" },
+      { label: "Automation Workflows", href: "/dashboard/seo/automation", icon: Workflow, badge: "New" },
       { label: "Rank & AI Visibility", href: "/dashboard/seo/rank-tracking", icon: TrendingUp },
       { label: "LLM / GEO Optimization", href: "/dashboard/seo/llm-optimization", icon: Sparkle },
       { label: "SEO Command Center", href: "/dashboard/seo/command-center", icon: CommandCenterIcon },

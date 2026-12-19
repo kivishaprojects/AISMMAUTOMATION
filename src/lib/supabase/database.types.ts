@@ -173,6 +173,76 @@ export type Database = {
           },
         ]
       }
+      automation_runs: {
+        Row: {
+          created_at: string
+          id: string
+          organization_id: string
+          results: Json
+          trigger: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          organization_id: string
+          results: Json
+          trigger: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organization_id?: string
+          results?: Json
+          trigger?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_runs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automation_settings: {
+        Row: {
+          auto_verify: boolean
+          geo_checks: boolean
+          id: string
+          organization_id: string
+          stale_alerts: boolean
+          stale_days: number
+          updated_at: string
+        }
+        Insert: {
+          auto_verify?: boolean
+          geo_checks?: boolean
+          id?: string
+          organization_id: string
+          stale_alerts?: boolean
+          stale_days?: number
+          updated_at?: string
+        }
+        Update: {
+          auto_verify?: boolean
+          geo_checks?: boolean
+          id?: string
+          organization_id?: string
+          stale_alerts?: boolean
+          stale_days?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automation_settings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brand_kits: {
         Row: {
           colors: Json | null

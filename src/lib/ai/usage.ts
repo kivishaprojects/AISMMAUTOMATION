@@ -66,6 +66,42 @@ export const CREDIT_COSTS = {
 } as const;
 
 /**
+ * Debits wallet credits through the service-role client. Used by cron
+ * automations, where there is no authenticated user so the
+ * deduct_wallet_credits RPC (which checks auth.uid() membership) can't run.
+ */
+export async function debitWalletCreditsAdmin(
+  organizationId: string,
+  amount: number,
+  description: string
+): Promise<{ error?: string }> {
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
+
+  const { data: org } = await admin
+    .from("organizations")
+    .select("credits_balance")
+    .eq("id", organizationId)
+    .single();
+  if (!org) return { error: "Organization not found" };
+  if (org.credits_balance < amount) return { error: "Insufficient credits" };
+
+  const { error: updateError } = await admin
+    .from("organizations")
+    .update({ credits_balance: org.credits_balance - amount })
+    .eq("id", organizationId);
+  if (updateError) return { error: updateError.message };
+
+  await admin.from("wallet_transactions").insert({
+    organization_id: organizationId,
+    type: "USAGE",
+    credits: -amount,
+    description,
+  });
+  return {};
+}
+
+/**
  * Refunds credits after a platform-managed generation fails partway
  * through (e.g. the provider call itself errors after the debit already
  * succeeded). Goes straight through the admin client with plain table

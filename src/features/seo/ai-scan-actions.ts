@@ -81,6 +81,49 @@ export async function runAiScanAction(
   }
 }
 
+/**
+ * Task lifecycle (PRD §12): moves a suggestion between DETECTED, APPROVED and
+ * DISMISSED. COMPLETED is reserved for executeSuggestionAction.
+ */
+export async function setSuggestionStatusAction(
+  organizationId: string,
+  scanId: string,
+  suggestionId: string,
+  status: "DETECTED" | "APPROVED" | "DISMISSED"
+): Promise<{ error?: string; success?: boolean }> {
+  if (!["DETECTED", "APPROVED", "DISMISSED"].includes(status)) {
+    return { error: "Invalid status" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated" };
+
+  const { data: scan } = await supabase
+    .from("ai_scans")
+    .select("id, suggestions")
+    .eq("id", scanId)
+    .eq("organization_id", organizationId)
+    .single();
+  if (!scan) return { error: "Scan not found" };
+
+  const suggestions = (scan.suggestions as unknown as ScanSuggestion[]) ?? [];
+  const suggestion = suggestions.find((s) => s.id === suggestionId);
+  if (!suggestion) return { error: "Suggestion not found" };
+  if (suggestion.executed_batch_id) return { error: "Already executed — its status is Completed." };
+
+  const updatedSuggestions = suggestions.map((s) => (s.id === suggestionId ? { ...s, status } : s));
+  const { error } = await supabase
+    .from("ai_scans")
+    .update({ suggestions: updatedSuggestions as unknown as import("@/lib/supabase/database.types").Json })
+    .eq("id", scanId);
+  if (error) return { error: error.message };
+
+  return { success: true };
+}
+
 type ProposedRow = {
   page_url: string | null;
   change_type: string;
@@ -268,6 +311,7 @@ export async function executeSuggestionAction(
   if (!suggestion) return { error: "Suggestion not found" };
   if (suggestion.execute_type === "MANUAL") return { error: "This suggestion needs manual implementation" };
   if (suggestion.executed_batch_id) return { error: "Already executed" };
+  if (suggestion.status === "DISMISSED") return { error: "This suggestion was dismissed — restore it first." };
 
   const apiKeyOverride = await resolveOpenAiKey(supabase, organizationId);
   const needsAi = ["TITLE", "META", "H1", "H2", "FAQ", "SCHEMA"].includes(suggestion.execute_type);
@@ -346,7 +390,7 @@ export async function executeSuggestionAction(
     if (insertError || !inserted) throw new Error(insertError?.message ?? "Could not queue changes");
 
     const updatedSuggestions = suggestions.map((s) =>
-      s.id === suggestionId ? { ...s, executed_batch_id: batchId } : s
+      s.id === suggestionId ? { ...s, executed_batch_id: batchId, status: "COMPLETED" as const } : s
     );
     await supabase
       .from("ai_scans")

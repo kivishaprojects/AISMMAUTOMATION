@@ -3,12 +3,24 @@
 import { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles, Play, CheckCircle2, Wrench, History } from "lucide-react";
-import { runAiScanAction, executeSuggestionAction } from "./ai-scan-actions";
+import { Sparkles, Play, CheckCircle2, Wrench, History, ThumbsUp, X, RotateCcw } from "lucide-react";
+import { runAiScanAction, executeSuggestionAction, setSuggestionStatusAction } from "./ai-scan-actions";
 import { ChangesQueue } from "./ChangesQueue";
 import type { SiteChange } from "./site-changes-queries";
 import type { AiScan } from "./ai-scan-queries";
-import type { ScanScores, ScanSuggestion } from "@/lib/ai/ai-scan";
+import type { ScanScores, ScanSuggestion, SuggestionStatus } from "@/lib/ai/ai-scan";
+
+const STATUS_CHIPS: Record<SuggestionStatus, { label: string; className: string }> = {
+  DETECTED: { label: "Detected", className: "bg-neutral-100 text-neutral-600" },
+  APPROVED: { label: "Approved", className: "bg-blue-100 text-blue-700" },
+  DISMISSED: { label: "Dismissed", className: "bg-neutral-200 text-neutral-500" },
+  COMPLETED: { label: "Completed", className: "bg-emerald-100 text-emerald-700" },
+};
+
+export function suggestionStatus(s: ScanSuggestion): SuggestionStatus {
+  if (s.executed_batch_id) return "COMPLETED";
+  return s.status ?? "DETECTED";
+}
 
 const CATEGORY_LABELS: Record<ScanSuggestion["category"], string> = {
   TECHNICAL: "Technical SEO",
@@ -54,14 +66,27 @@ function SuggestionCard({
   batchChanges: SiteChange[] | null;
 }) {
   const [isPending, startTransition] = useTransition();
+  const [isStatusPending, startStatusTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [changes, setChanges] = useState<SiteChange[] | null>(batchChanges);
   const [open, setOpen] = useState(false);
-  const executed = !!suggestion.executed_batch_id || !!changes;
+  const [localStatus, setLocalStatus] = useState<SuggestionStatus>(suggestionStatus(suggestion));
+  const status: SuggestionStatus = changes ? "COMPLETED" : localStatus;
+  const executed = status === "COMPLETED";
+  const dismissed = status === "DISMISSED";
   const executable = suggestion.execute_type !== "MANUAL";
 
+  const setStatus = (next: "DETECTED" | "APPROVED" | "DISMISSED") => {
+    setError(null);
+    startStatusTransition(async () => {
+      const result = await setSuggestionStatusAction(organizationId, scanId, suggestion.id, next);
+      if (result.error) setError(result.error);
+      else setLocalStatus(next);
+    });
+  };
+
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white p-4">
+    <div className={`rounded-xl border border-neutral-200 bg-white p-4 ${dismissed ? "opacity-60" : ""}`}>
       <button onClick={() => setOpen(!open)} className="flex w-full items-start justify-between gap-3 text-left">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -71,11 +96,9 @@ function SuggestionCard({
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700">
               {CATEGORY_LABELS[suggestion.category] ?? suggestion.category}
             </span>
-            {executed && (
-              <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                <CheckCircle2 size={10} /> Queued
-              </span>
-            )}
+            <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_CHIPS[status].className}`}>
+              {executed && <CheckCircle2 size={10} />} {STATUS_CHIPS[status].label}
+            </span>
           </div>
           <p className="mt-1.5 text-sm font-semibold text-neutral-900">{suggestion.title}</p>
           <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{suggestion.problem}</p>
@@ -102,29 +125,60 @@ function SuggestionCard({
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-2">
-        {executable && !executed && (
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {dismissed ? (
           <button
-            onClick={() => {
-              setError(null);
-              startTransition(async () => {
-                const result = await executeSuggestionAction(organizationId, scanId, suggestion.id);
-                if (result.error) setError(result.error);
-                else if (result.changes) setChanges(result.changes);
-              });
-            }}
-            disabled={isPending}
-            className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+            onClick={() => setStatus("DETECTED")}
+            disabled={isStatusPending}
+            className="flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-50"
           >
-            <Play size={12} />
-            {isPending ? "Generating fix…" : "Execute"}
+            <RotateCcw size={12} /> Restore
           </button>
-        )}
-        {!executable && (
-          <span className="flex items-center gap-1.5 rounded-lg bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-500">
-            <Wrench size={12} /> Manual
-          </span>
-        )}
+        ) : !executed ? (
+          <>
+            {executable && (
+              <button
+                onClick={() => {
+                  setError(null);
+                  startTransition(async () => {
+                    const result = await executeSuggestionAction(organizationId, scanId, suggestion.id);
+                    if (result.error) setError(result.error);
+                    else if (result.changes) {
+                      setChanges(result.changes);
+                      setLocalStatus("COMPLETED");
+                    }
+                  });
+                }}
+                disabled={isPending}
+                className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                <Play size={12} />
+                {isPending ? "Generating fix…" : "Execute"}
+              </button>
+            )}
+            {!executable && (
+              <span className="flex items-center gap-1.5 rounded-lg bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-500">
+                <Wrench size={12} /> Manual
+              </span>
+            )}
+            {status === "DETECTED" && (
+              <button
+                onClick={() => setStatus("APPROVED")}
+                disabled={isStatusPending}
+                className="flex items-center gap-1.5 rounded-lg border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                <ThumbsUp size={12} /> Approve
+              </button>
+            )}
+            <button
+              onClick={() => setStatus("DISMISSED")}
+              disabled={isStatusPending}
+              className="flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-50 disabled:opacity-50"
+            >
+              <X size={12} /> Dismiss
+            </button>
+          </>
+        ) : null}
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
 
@@ -184,12 +238,25 @@ function ScanResult({
       </div>
 
       <div>
-        <h2 className="text-sm font-semibold text-neutral-900">
-          Review & Suggestions ({suggestions.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-neutral-900">
+            Review & Suggestions ({suggestions.length})
+          </h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["DETECTED", "APPROVED", "COMPLETED", "DISMISSED"] as const).map((st) => {
+              const count = suggestions.filter((s) => suggestionStatus(s) === st).length;
+              if (count === 0) return null;
+              return (
+                <span key={st} className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_CHIPS[st].className}`}>
+                  {count} {STATUS_CHIPS[st].label.toLowerCase()}
+                </span>
+              );
+            })}
+          </div>
+        </div>
         <p className="mt-0.5 text-xs text-neutral-500">
-          Ordered by impact. Execute generates the concrete fix into the changes queue for your approval —
-          nothing touches your site without you deploying it.
+          Ordered by impact. Each suggestion is a task: approve it, execute it (generates the concrete fix
+          into the changes queue), or dismiss it — nothing touches your site without you deploying it.
         </p>
         <div className="mt-3 space-y-3">
           {suggestions.map((s) => (

@@ -4,11 +4,11 @@ _As of 2026-08-09. Ordered by priority within each phase._
 ## P1 — Buildable now (no external accounts needed)
 | # | Task | Notes |
 |---|------|-------|
-| 1 | **Automation Workflows** (last Coming Soon stub) | Re-add Vercel cron: daily sitemap ping to search engines, stale-content alerts (audits older than N days), scheduled auto-verification of DEPLOYED site_changes, scheduled GEO checks. Closes PRD §13 Level-3 automation. |
+| 1 | ✅ **Automation Workflows** — built 2026-12-19 | Daily Vercel cron (`/api/cron/automations`, 03:00 UTC, CRON_SECRET-protected) + per-org toggles: scheduled auto-verification of DEPLOYED site_changes, scheduled GEO checks (wallet-debited), stale-content alerts (scan older than N days, changes unverified >7 days). Run-now button + run history (automation_settings/automation_runs, migration 021). Sitemap ping dropped — Google retired the ping endpoint in 2023. |
 | 2 | **Assistant chat history in DB** | Conversations table + past-conversations list; today's chat restores per device (localStorage) only. |
 | 3 | **Legacy route redirects** | `/dashboard/analytics/{seo-audit,schema-generator,geo-tracking}` → redirect to `/dashboard/seo/*` equivalents. |
 | 4 | **Org switcher** | All pages use the user's first org; a TopBar org selector (cookie-based) unblocks true multi-org use and is the precursor to agency features. |
-| 5 | **Task lifecycle on scan suggestions** (PRD §12) | Status progression Detected → Recommended → Approved → Executing → Completed/Verification-Failed surfaced on AI Scan + Command Center. |
+| 5 | ✅ **Task lifecycle on scan suggestions** (PRD §12) — built 2026-12-19 | Detected → Approved → Completed (+ Dismissed/Restore) on every AI Scan suggestion; Execute stamps Completed; Command Center shows the pipeline counts and prioritizes Approved tasks. Verification failure stays on the change level (site_changes VERIFY_FAILED). |
 | 6 | **Unify findings storage** | Common "findings" view across seo_audits / ai_scans / keyword_reports so Command Center aggregates everything, not just the latest scan. |
 | 7 | **Deployment hygiene** | Paste SUPABASE_SERVICE_ROLE_KEY into Vercel + .env.local; decide GA tables from migration 017 (finish in #10 or drop); optionally rename Vercel project marketing-os → aidigimarket and attach a custom domain; fix git author identity (currently "AI Marketing OS <you@example.com>"). |
 | 8 | **Launch checks** | Verify Stripe live-mode prices/webhook on production domain; RLS/security advisor pass on Supabase; rate limiting on AI endpoints. |

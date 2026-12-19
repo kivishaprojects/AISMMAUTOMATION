@@ -26,9 +26,18 @@ export default async function CommandCenterPage() {
   const mentions = geoResults ?? [];
   const mentionRate = mentions.length > 0 ? Math.round((mentions.filter((m) => m.mentioned).length / mentions.length) * 100) : null;
 
+  const statusOf = (s: ScanSuggestion) => (s.executed_batch_id ? "COMPLETED" : s.status ?? "DETECTED");
+  const pipeline = { DETECTED: 0, APPROVED: 0, COMPLETED: 0, DISMISSED: 0 } as Record<string, number>;
+  for (const s of suggestions) pipeline[statusOf(s)] = (pipeline[statusOf(s)] ?? 0) + 1;
+
   const openSuggestions = suggestions
-    .filter((s) => !s.executed_batch_id)
-    .sort((a, b) => ["HIGH", "MEDIUM", "LOW"].indexOf(a.impact) - ["HIGH", "MEDIUM", "LOW"].indexOf(b.impact))
+    .filter((s) => statusOf(s) === "DETECTED" || statusOf(s) === "APPROVED")
+    .sort((a, b) => {
+      // Approved tasks first (you already committed to them), then by impact.
+      const approvedDelta = (statusOf(b) === "APPROVED" ? 1 : 0) - (statusOf(a) === "APPROVED" ? 1 : 0);
+      if (approvedDelta !== 0) return approvedDelta;
+      return ["HIGH", "MEDIUM", "LOW"].indexOf(a.impact) - ["HIGH", "MEDIUM", "LOW"].indexOf(b.impact);
+    })
     .slice(0, 8);
 
   const stats = [
@@ -61,7 +70,17 @@ export default async function CommandCenterPage() {
       </div>
 
       <div className="rounded-2xl border border-neutral-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-neutral-900">Next highest-impact actions</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-neutral-900">Next highest-impact actions</h2>
+          {latestScan && suggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">{pipeline.DETECTED} detected</span>
+              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-700">{pipeline.APPROVED} approved</span>
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-700">{pipeline.COMPLETED} completed</span>
+              <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-neutral-500">{pipeline.DISMISSED} dismissed</span>
+            </div>
+          )}
+        </div>
         {!latestScan ? (
           <p className="mt-2 text-sm text-neutral-500">
             No AI Scan yet — <Link href="/dashboard/seo/ai-scan" className="text-brand-600 underline">run one</Link>{" "}
@@ -79,9 +98,14 @@ export default async function CommandCenterPage() {
                   <p className="truncate text-sm font-medium text-neutral-900">{s.title}</p>
                   <p className="truncate text-xs text-neutral-500">{s.problem}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                  s.impact === "HIGH" ? "bg-red-100 text-red-700" : s.impact === "MEDIUM" ? "bg-amber-100 text-amber-700" : "bg-neutral-100 text-neutral-600"
-                }`}>{s.impact}</span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {statusOf(s) === "APPROVED" && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">Approved</span>
+                  )}
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    s.impact === "HIGH" ? "bg-red-100 text-red-700" : s.impact === "MEDIUM" ? "bg-amber-100 text-amber-700" : "bg-neutral-100 text-neutral-600"
+                  }`}>{s.impact}</span>
+                </span>
               </Link>
             ))}
           </div>

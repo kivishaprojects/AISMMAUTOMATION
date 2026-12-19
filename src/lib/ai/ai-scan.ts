@@ -9,8 +9,13 @@ export type ScanScores = {
   geoReadiness: number;
 };
 
+// PRD §12 task lifecycle. COMPLETED is set by Execute; the others by the user.
+// Suggestions saved before this field existed have no status — treat as DETECTED.
+export type SuggestionStatus = "DETECTED" | "APPROVED" | "DISMISSED" | "COMPLETED";
+
 export type ScanSuggestion = {
   id: string;
+  status?: SuggestionStatus;
   category: "TECHNICAL" | "ON_PAGE" | "CONTENT" | "SCHEMA" | "GEO" | "PERFORMANCE";
   title: string;
   problem: string;
@@ -128,6 +133,7 @@ export async function analyzeScanWithAi({
     suggestions: (parsed.suggestions ?? []).slice(0, 20).map((s) => ({
       ...s,
       id: crypto.randomUUID(),
+      status: "DETECTED" as const,
       affected_urls: (s.affected_urls ?? []).slice(0, 10),
       executed_batch_id: null,
     })),

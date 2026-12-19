@@ -49,7 +49,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // api/cron and api/webhooks are machine-to-machine endpoints with their own
+  // auth (CRON_SECRET bearer token / Stripe signature) — no session to refresh.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/cron|api/webhooks|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

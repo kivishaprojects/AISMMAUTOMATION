@@ -1,6 +1,6 @@
 # AIDigiMarket — PRD Gap Analysis
 
-**PRD:** AI-Powered SEO & GEO Automation Platform v1.0 · **Compared against product as of 2026-08-09** (updated after partial-tools build-out)
+**PRD:** AI-Powered SEO & GEO Automation Platform v1.0 · **Compared against product as of 2026-12-19** (updated after Automation Workflows + task lifecycle build)
 
 Legend: ✅ Built · 🟨 Partial · ❌ Missing
 
@@ -18,6 +18,8 @@ Legend: ✅ Built · 🟨 Partial · ❌ Missing
 | §18 Keyword research | 🟨 | Keyword Intelligence: clustering, intent classification, gap detection, **seed-topic discovery mode** (AI generates 30-45 keyword ideas across intents; no fabricated volumes). Missing: real volume/difficulty data (needs paid API) |
 | §24 Schema automation | ✅ | Schema Generator + AI Scan SCHEMA execution, both with **JSON-LD validation** (@context/@type + parse) before queueing; deploy-verify loop via change verification |
 | §25 Change management log | ✅ | site_changes batches with full status lifecycle (DRAFT → DEPLOYED → VERIFIED/VERIFY_FAILED → ROLLED_BACK), PR links, stored before/after values, one-click rollback PR |
+| §12 Task engine on suggestions | ✅ | Built 2026-12-19: every AI Scan suggestion carries Detected → Approved → Completed status (+ Dismiss/Restore); Execute stamps Completed; Command Center shows pipeline counts and prioritizes Approved tasks |
+| §13 Automation levels (Level 3) | ✅ | Built 2026-12-19: Automation Workflows — daily Vercel cron + Run-now: auto-verification of deployed changes, scheduled GEO checks, stale-content alerts; per-org toggles + run history (automation_settings/automation_runs). Level 4 (autonomous agents + rules) still pending |
 | §36 Multi-tenant orgs | 🟨 | Organizations, roles, team management. Missing: agency multi-client dashboard, white-label (org table has `is_white_label` flag, unused) |
 | §48 Business model | ✅ | Stripe tiers (Starter/Growth/Enterprise/Agency) + credit wallet + BYO API key |
 
@@ -47,6 +49,6 @@ Legend: ✅ Built · 🟨 Partial · ❌ Missing
 
 - **Unify audit storage**: `seo_audits`, `ai_scans`, and `keyword_reports` are separate silos; the Command Center (§27) should read a common "findings" shape. Consider a `findings` view or normalizing suggestions into `site_changes`-style rows with severity.
 - **Retire duplicate routes**: `/dashboard/analytics/{seo-audit,schema-generator,geo-tracking}` duplicate `/dashboard/seo/*` — make them redirects.
-- **Task model** (§12): today a suggestion jumps straight to site_changes rows. Adding a lightweight `status` progression (Detected → Recommended → Approved → Executing → Completed/Verification Failed) onto ai_scans suggestions would match the PRD task engine without a new table.
-- **Verification loop**: after a PR merges, a scheduled job should re-crawl affected URLs and stamp site_changes rows VERIFIED/FAILED — closing the PRD's core loop.
+- ~~**Task model** (§12)~~ ✅ done 2026-12-19 — status progression lives on ai_scans suggestions.
+- ~~**Verification loop**~~ ✅ done 2026-12-19 — daily cron auto-verifies deployed changes and stamps VERIFIED/VERIFY_FAILED.
 - **Crawler depth**: move from "8 pages per scan" to a background crawl service before building Internal Linking and Command Center, both of which want full-site link graphs.
